@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="status_bar_height">28dp</dimen>
+    <dimen name="panel_side_padding">14dp</dimen>
+    <dimen name="tile_gap">8dp</dimen>
+    <dimen name="card_gap">6dp</dimen>
+</resources>
