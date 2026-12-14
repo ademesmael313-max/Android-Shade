@@ -1,0 +1,22 @@
+<resources>
+    <string name="app_name">Power Shade</string>
+    <string name="notification_listener_label">Power Shade Notification Listener</string>
+    <string name="accessibility_service_label">Power Shade Gestures</string>
+    <string name="accessibility_service_description">Power Shade uses this service to detect swipe-down gestures over the status bar so it can show your custom notification panel and status bar instead of the system one. It never reads or stores the text of what you type.</string>
+    <string name="tile_service_label">Power Shade</string>
+
+    <string name="app_icon">App icon</string>
+    <string name="tile_icon">Tile icon</string>
+    <string name="brightness">Brightness</string>
+    <string name="signal">Signal strength</string>
+    <string name="wifi">Wi-Fi</string>
+    <string name="battery">Battery</string>
+    <string name="clear_all">Clear all</string>
+    <string name="no_notifications">No notifications</string>
+    <string name="no_notifications_hint">You\’re all caught up.</string>
+
+    <string name="shade_channel_name">Shade service</string>
+    <string name="shade_channel_description">Keeps the custom shade running in the background.</string>
+    <string name="shade_service_title">Power Shade is active</string>
+    <string name="shade_service_text">Tap to open settings</string>
+</resources>
