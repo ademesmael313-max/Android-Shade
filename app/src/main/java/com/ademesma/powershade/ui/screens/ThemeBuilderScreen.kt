@@ -31,8 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.ademesma.powershade.theming.model.PowerTheme
 import com.ademesma.powershade.ui.AppState
 import com.ademesma.powershade.ui.components.ColorRow
+import com.ademesma.powershade.ui.motion.SharedMorphState
 import com.ademesma.powershade.ui.components.SectionCard
 import com.ademesma.powershade.ui.components.SliderRow
 import com.ademesma.powershade.ui.theme.shadeColors
@@ -56,7 +60,8 @@ import com.ademesma.powershade.ui.theme.shadeColors
 @Composable
 fun ThemeBuilderScreen(
     appState: AppState,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    morph: SharedMorphState? = null
 ) {
     val colors = shadeColors
     var draft by remember { mutableStateOf(appState.theme.copy(name = appState.theme.name)) }
@@ -98,7 +103,18 @@ fun ThemeBuilderScreen(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)
         ) {
             item("preview") {
-                LivePreview(draft)
+                // Shared-element destination: the gallery thumbnail lands here.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { loc -> morph?.target(loc.boundsInRoot()) }
+                ) {
+                    Box(
+                        modifier = Modifier.alpha(if (morph?.pending == true) 0f else 1f)
+                    ) {
+                        LivePreview(draft)
+                    }
+                }
             }
 
             item("basics") {

@@ -47,6 +47,7 @@ import com.ademesma.powershade.core.system.SystemRepository
 import com.ademesma.powershade.core.util.Formatters
 import com.ademesma.powershade.core.util.Haptics
 import com.ademesma.powershade.core.util.Prefs
+import com.ademesma.powershade.ui.motion.RollingNumber
 import com.ademesma.powershade.theming.model.PowerTheme
 import com.ademesma.powershade.ui.theme.toShadeColors
 import kotlinx.coroutines.delay
@@ -194,7 +195,7 @@ fun StatusBarContent(
                         percentInside = prefs.batteryPercentInside
                     )
                     if (prefs.showBatteryPercent && !prefs.batteryPercentInside) {
-                        Text(
+                        RollingNumber(
                             text = "$battery%",
                             color = iconColor,
                             fontSize = 9.5.sp,
@@ -219,7 +220,7 @@ fun StatusBarContent(
 @Composable
 private fun ClockText(text: String, theme: PowerTheme, sizeSp: Int) {
     val colors = theme.toShadeColors()
-    Text(
+    RollingNumber(
         text = text,
         color = colors.clock,
         fontSize = sizeSp.sp,
