@@ -555,7 +555,7 @@ private fun PanelSettings(appState: AppState) {
                     title = "Header tint",
                     color = appState.theme.headerColor
                 ) { value ->
-                    appState.setTheme(appState.theme.copy(headerColor = value))
+                    appState.setCustomTheme(appState.theme.copy(headerColor = value))
                     tick++
                 }
             }
