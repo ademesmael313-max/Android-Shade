@@ -3,6 +3,7 @@ package com.ademesma.powershade.ui.screens
 import android.content.Intent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedScroll.nestedScroll
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +54,9 @@ import com.ademesma.powershade.core.util.Prefs
 import com.ademesma.powershade.tiles.TileId
 import com.ademesma.powershade.ui.AppState
 import com.ademesma.powershade.ui.components.ChoiceRow
+import com.ademesma.powershade.ui.motion.HoldToConfirm
+import com.ademesma.powershade.ui.motion.rememberRubberBand
+import com.ademesma.powershade.ui.motion.staggered
 import com.ademesma.powershade.ui.components.SectionCard
 import com.ademesma.powershade.ui.components.SliderRow
 import com.ademesma.powershade.ui.components.SwitchRow
@@ -83,9 +89,13 @@ fun SettingsHubScreen(
     val colors = shadeColors
     AnimatedContent(targetState = detail, label = "settingsDetail") { current ->
         if (current == null) {
+            val rubber = rememberRubberBand()
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 10.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(rubber.connection),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(rubber.spacing)
             ) {
                 item("title") {
                     Text(
@@ -93,36 +103,51 @@ fun SettingsHubScreen(
                         color = colors.cardTitle,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(start = 18.dp, bottom = 6.dp)
+                        modifier = Modifier
+                            .padding(start = 18.dp, bottom = 6.dp)
+                            .staggered(0)
                     )
                 }
-                items(CATEGORIES) { category ->
-                    CategoryRow(category) { onOpenDetail(category.id) }
+                itemsIndexed(CATEGORIES) { index, category ->
+                    Box(modifier = Modifier.fillMaxWidth().staggered(index + 1)) {
+                        CategoryRow(category) { onOpenDetail(category.id) }
+                    }
                 }
                 item("reset") {
-                    SectionCard(title = "Danger zone") {
-                        Row(
+                    SectionCard(title = "Danger zone", modifier = Modifier.staggered(7)) {
+                        HoldToConfirm(
+                            onConfirmed = {
+                                appState.themeManager.resetToDefault()
+                                appState.refreshTheme()
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    appState.themeManager.resetToDefault()
-                                    appState.refreshTheme()
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Filled.Delete,
-                                contentDescription = null,
-                                tint = colors.cardBody,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                "Reset every preference to defaults",
-                                color = colors.cardBody,
-                                fontSize = 12.sp
-                            )
+                                .padding(horizontal = 14.dp, vertical = 6.dp),
+                            holdMillis = 850,
+                            fill = Color(0xFFEF4444).copy(alpha = 0.9f),
+                            background = colors.cardSurface,
+                            shape = RoundedCornerShape(12.dp)
+                        ) { p ->
+                            val onFill = p > 0.4f
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = null,
+                                    tint = if (onFill) Color.White else colors.cardBody,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    "Reset every preference to defaults · hold",
+                                    color = if (onFill) Color.White else colors.cardBody,
+                                    fontSize = 12.sp
+                                )
+                            }
                         }
                     }
                 }

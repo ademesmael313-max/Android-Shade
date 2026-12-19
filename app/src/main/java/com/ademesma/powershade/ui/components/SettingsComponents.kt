@@ -20,9 +20,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -33,11 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ademesma.powershade.ui.motion.RollingNumber
+import com.ademesma.powershade.ui.motion.SquashSwitch
+import com.ademesma.powershade.ui.motion.pressScale
 import com.ademesma.powershade.ui.theme.shadeColors
 import kotlin.math.roundToInt
 
@@ -46,11 +50,12 @@ import kotlin.math.roundToInt
 fun SectionCard(
     title: String? = null,
     subtitle: String? = null,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val colors = shadeColors
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 5.dp)
             .clip(RoundedCornerShape(18.dp))
@@ -108,10 +113,13 @@ fun SwitchRow(
             }
         }
         Spacer(Modifier.width(12.dp))
-        Switch(
+        SquashSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            enabled = enabled
+            enabled = enabled,
+            activeColor = colors.sliderActive,
+            trackColor = colors.tileInactive,
+            thumbColor = colors.onAccent
         )
     }
 }
@@ -138,8 +146,8 @@ fun SliderRow(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
-            Text(
-                valueLabel(local),
+            RollingNumber(
+                text = valueLabel(local),
                 color = colors.cardBody,
                 fontSize = 12.sp
             )
@@ -176,12 +184,17 @@ fun ChoiceRow(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             options.forEach { (value, label) ->
                 val active = value == selected
+                val interaction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .pressScale(interaction)
                         .clip(RoundedCornerShape(50))
                         .background(if (active) colors.sliderActive else colors.tileInactive.copy(alpha = 0.8f))
-                        .clickable { onSelect(value) }
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = LocalIndication.current
+                        ) { onSelect(value) }
                         .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center
                 ) {

@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ademesma.powershade.core.util.Formatters
 import com.ademesma.powershade.core.util.Prefs
+import com.ademesma.powershade.ui.motion.RollingNumber
+import com.ademesma.powershade.ui.motion.ShimmerBox
+import com.ademesma.powershade.ui.motion.SkeletonHandoff
 import com.ademesma.powershade.core.util.ScreenUtils
 import com.ademesma.powershade.theming.model.PowerTheme
 import com.ademesma.powershade.ui.theme.toShadeColors
@@ -91,7 +94,7 @@ fun ShadeHeader(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                RollingNumber(
                     text = Formatters.clock(now, prefs.clock24h, prefs.clockSeconds),
                     color = colors.cardTitle,
                     fontSize = if (ScreenUtils.isTablet(context)) 40.sp else 32.sp,
@@ -156,26 +159,56 @@ private fun WeatherChip(
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        Icon(
-            imageVector = weatherIcon(weather),
-            contentDescription = null,
-            tint = colors.cardTitle,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Column {
-            Text(
-                text = weather?.let { "${it.temperatureC}°" } ?: if (loading) "…" else "—",
-                color = colors.cardTitle,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = weather?.let { it.city } ?: "Weather",
-                color = colors.cardBody,
-                fontSize = 10.sp,
-                maxLines = 1
-            )
+        // Skeleton handoff: shimmer dissolves into the live weather.
+        SkeletonHandoff(
+            showSkeleton = weather == null && loading,
+            skeleton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ShimmerBox(
+                        Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Column {
+                        ShimmerBox(
+                            Modifier
+                                .size(width = 46.dp, height = 13.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        ShimmerBox(
+                            Modifier
+                                .size(width = 30.dp, height = 8.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+                    }
+                }
+            }
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = weatherIcon(weather),
+                    contentDescription = null,
+                    tint = colors.cardTitle,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Column {
+                    RollingNumber(
+                        text = weather?.let { "${it.temperatureC}°" } ?: "—",
+                        color = colors.cardTitle,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = weather?.let { it.city } ?: "Weather",
+                        color = colors.cardBody,
+                        fontSize = 10.sp,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

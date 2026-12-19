@@ -1,10 +1,13 @@
 package com.ademesma.powershade.ui.shade
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,13 +15,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClearAll
@@ -29,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,13 +43,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedScroll.nestedScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ademesma.powershade.core.util.Haptics
 import com.ademesma.powershade.core.util.Prefs
+import com.ademesma.powershade.ui.motion.DetentSheet
+import com.ademesma.powershade.ui.motion.HoldToConfirm
+import com.ademesma.powershade.ui.motion.rememberRubberBand
+import com.ademesma.powershade.ui.motion.staggered
 import com.ademesma.powershade.notifications.NotificationGroup
 import com.ademesma.powershade.notifications.NotificationRepository
 import com.ademesma.powershade.theming.model.PowerTheme
@@ -95,12 +109,14 @@ fun ShadeContent(
         )
     }
     val expandedTile by controller.expandedTile.collectAsState()
+    val rubber = rememberRubberBand()
 
     var notificationsExpanded by remember { mutableStateOf(true) }
     val visibleGroups = remember(groups) { groups }
 
     LaunchedEffect(Unit) { repository.markSeen() }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         contentPadding = PaddingValues(
@@ -109,8 +125,10 @@ fun ShadeContent(
             top = 6.dp,
             bottom = 28.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(colors.cardSpacingDp.dp),
-        modifier = Modifier.fillMaxWidth()
+        verticalArrangement = Arrangement.spacedBy(colors.cardSpacingDp.dp + rubber.spacing),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(rubber.connection)
     ) {
         item(key = "header") {
             ShadeHeader(theme = theme, onOpenSettings = {
@@ -139,21 +157,6 @@ fun ShadeContent(
                 )
             }
 
-            if (expandedTile != null) {
-                item(key = "qs_detail") {
-                    AnimatedVisibility(
-                        visible = expandedTile != null,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
-                    ) {
-                        TileDetailSheet(
-                            controller = controller,
-                            theme = theme,
-                            onClose = { controller.collapseDetail() }
-                        )
-                    }
-                }
-            }
         }
 
         if (prefs.showBrightnessSlider) {
@@ -172,10 +175,30 @@ fun ShadeContent(
             MediaCard(theme = theme, notifications = repository.all())
         }
 
-        item(key = "notif_header") {
+        // Progressive blur header: as content scrolls underneath, the pinned
+        // bar's veil and hairline border ramp up with scroll depth.
+        stickyHeader(key = "notif_header") {
+            val layoutInfo = listState.layoutInfo
+            val headerOffset = layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key == "notif_header" }?.offset ?: 0
+            val ramp = (layoutInfo.viewportEndOffset * 0.45f).coerceAtLeast(1f)
+            val target = (1f - (headerOffset.coerceAtLeast(0) / ramp)).coerceIn(0f, 1f)
+            val veil by animateFloatAsState(target, tween(140), label = "headerVeil")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(colors.panelSurface.copy(alpha = 0.16f + 0.80f * veil))
+                    .drawBehind {
+                        if (veil > 0.02f) {
+                            val stroke = 1.dp.toPx()
+                            drawLine(
+                                color = colors.border.copy(alpha = 0.55f * veil),
+                                start = Offset(0f, size.height - stroke),
+                                end = Offset(size.width, size.height - stroke),
+                                strokeWidth = stroke
+                            )
+                        }
+                    }
                     .padding(top = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -195,42 +218,77 @@ fun ShadeContent(
                     )
                 }
                 if (groups.isNotEmpty()) {
-                    IconButton(onClick = {
-                        groups.forEach { repository.dismissGroup(context, it) }
-                    }) {
+                    HoldToConfirm(
+                        onConfirmed = {
+                            Haptics.tap(context)
+                            groups.forEach { repository.dismissGroup(context, it) }
+                        },
+                        holdMillis = 750,
+                        fill = Color(0xFFEF4444).copy(alpha = 0.9f),
+                        background = Color.Transparent,
+                        shape = CircleShape,
+                        modifier = Modifier.size(34.dp)
+                    ) {
                         Icon(
                             Icons.Filled.ClearAll,
-                            contentDescription = "Clear all notifications",
-                            tint = colors.cardBody
+                            contentDescription = "Hold to clear all notifications",
+                            tint = colors.cardBody,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
         }
 
-        if (!notificationsExpanded) {
-            // Collapsed state: show a compact summary strip.
-            if (groups.isNotEmpty()) {
-                item(key = "notif_collapsed") {
-                    CollapsedSummary(groups = groups, onExpand = { notificationsExpanded = true })
+        // Dynamic Island morph: the compact pill and the full list are one
+        // section that stretches between states instead of swapping layouts.
+        item(key = "notif_section") {
+            AnimatedContent(
+                targetState = when {
+                    !notificationsExpanded && groups.isNotEmpty() -> NotifSection.PILL
+                    notificationsExpanded && visibleGroups.isEmpty() -> NotifSection.EMPTY
+                    else -> NotifSection.LIST
+                },
+                transitionSpec = {
+                    val toList = targetState == NotifSection.LIST
+                    val enter = if (toList) {
+                        fadeIn(tween(240, delayMillis = 70)) + expandVertically(tween(430))
+                    } else {
+                        fadeIn(tween(240)) + expandVertically(tween(360))
+                    }
+                    val exit = if (toList) {
+                        fadeOut(tween(140)) + shrinkVertically(tween(300))
+                    } else {
+                        fadeOut(tween(160)) + shrinkVertically(tween(330))
+                    }
+                    enter togetherWith exit
+                },
+                label = "notifIsland"
+            ) { section ->
+                when (section) {
+                    NotifSection.PILL ->
+                        CollapsedSummary(groups = groups, onExpand = { notificationsExpanded = true })
+                    NotifSection.EMPTY -> EmptyNotifications(theme = theme)
+                    NotifSection.LIST -> Column {
+                        visibleGroups.forEachIndexed { index, group ->
+                            key(group.key) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .staggered(index)
+                                ) {
+                                    NotificationGroupCard(
+                                        group = group,
+                                        theme = theme,
+                                        onDismiss = { repository.dismissGroup(context, it) },
+                                        onDismissOne = { repository.dismiss(context, it) },
+                                        onSwipeCollapse = onRequestClose
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-        } else if (visibleGroups.isEmpty()) {
-            item(key = "empty") {
-                EmptyNotifications(theme = theme)
-            }
-        } else {
-            itemsIndexed(
-                items = visibleGroups,
-                key = { _, group -> group.key }
-            ) { _, group ->
-                NotificationGroupCard(
-                    group = group,
-                    theme = theme,
-                    onDismiss = { repository.dismissGroup(context, it) },
-                    onDismissOne = { repository.dismiss(context, it) },
-                    onSwipeCollapse = onRequestClose
-                )
             }
         }
 
@@ -249,7 +307,27 @@ fun ShadeContent(
             }
         }
     }
+
+    // Interactive detent sheet for long-pressed tiles: 1:1 drag with
+    // velocity-based snapping between half, full, and dismiss.
+    if (expandedTile != null) {
+        DetentSheet(
+            onDismiss = { controller.collapseDetail() },
+            containerColor = colors.cardSurface,
+            grabberColor = colors.cardBody
+        ) {
+            TileDetailSheet(
+                controller = controller,
+                theme = theme,
+                onClose = { controller.collapseDetail() }
+            )
+        }
+    }
+    } // end root Box
 }
+
+/** Island states for the notifications section. */
+private enum class NotifSection { PILL, EMPTY, LIST }
 
 @Composable
 private fun CollapsedSummary(groups: List<NotificationGroup>, onExpand: () -> Unit) {

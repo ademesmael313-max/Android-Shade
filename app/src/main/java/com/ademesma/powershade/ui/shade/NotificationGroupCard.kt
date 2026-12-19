@@ -1,6 +1,9 @@
 package com.ademesma.powershade.ui.shade
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -88,8 +91,6 @@ fun NotificationGroupCard(
     var expanded by remember(group.key) { mutableStateOf(false) }
     var replyAction by remember(group.key) { mutableStateOf<com.ademesma.powershade.notifications.NotificationAction?>(null) }
     var offsetX by remember(group.key) { mutableFloatStateOf(0f) }
-    var actionsRevealed by remember(group.key) { mutableStateOf(false) }
-
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(group.key) {
         while (true) {
@@ -102,6 +103,40 @@ fun NotificationGroupCard(
     // avoids the row disappearing instantly under the user's finger.
     val removalOffset = remember { androidx.compose.animation.core.Animatable(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+    // Velocity tilt: the card leans with drag speed and springs upright again.
+    var tilt by remember(group.key) { mutableFloatStateOf(0f) }
+    var settleJob by remember(group.key) { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    fun settleUpright() {
+        settleJob?.cancel()
+        val startTilt = tilt
+        settleJob = scope.launch {
+            animate(
+                startTilt, 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.55f,
+                    stiffness = Spring.StiffnessMedium
+                )
+            ) { value, _ -> tilt = value }
+        }
+    }
+
+    fun settleOffset() {
+        settleJob?.cancel()
+        val start = offsetX
+        settleJob = scope.launch {
+            animate(
+                start, 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.65f,
+                    stiffness = Spring.StiffnessMedium
+                )
+            ) { value, _ -> offsetX = value }
+        }
+    }
+    var actionsRevealed by remember(group.key) { mutableStateOf(false) }
+
 
     val shape = RoundedCornerShape(colors.cardCornerRadiusDp.dp)
     val shown = if (expanded) group.children else group.children.take(1)
@@ -144,11 +179,13 @@ fun NotificationGroupCard(
                 .fillMaxWidth()
                 .graphicsLayer {
                     translationX = offsetX + removalOffset.value
+                    rotationZ = tilt
                     alpha = (1f - (abs(removalOffset.value) / 600f)).coerceIn(0f, 1f)
                 }
                 .pointerInput(group.key) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
+                            settleUpright()
                             when {
                                 offsetX < -size.width * 0.32f -> {
                                     val target = -size.width.toFloat()
@@ -163,15 +200,24 @@ fun NotificationGroupCard(
                                 }
                                 offsetX > size.width * 0.22f -> {
                                     actionsRevealed = true
-                                    offsetX = 0f
+                                    settleOffset()
                                 }
-                                else -> offsetX = 0f
+                                else -> settleOffset()
                             }
                         },
-                        onDragCancel = { offsetX = 0f }
+                        onDragCancel = {
+                            settleUpright()
+                            settleOffset()
+                        }
                     ) { change, dragAmount ->
                         change.consume()
+                        settleJob?.cancel()
                         offsetX = (offsetX + dragAmount)
+                        // Lean from displacement, plus a kick proportional to
+                        // how fast the finger is moving.
+                        val base = (offsetX / size.width) * 9f
+                        val kick = (dragAmount * 0.155f).coerceIn(-4f, 4f)
+                        tilt = (base + kick).coerceIn(-12f, 12f)
                     }
                 }
                 .clip(shape)

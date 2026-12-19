@@ -6,6 +6,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ademesma.powershade.core.util.Prefs
+import com.ademesma.powershade.ui.motion.pressScale
+import com.ademesma.powershade.ui.motion.staggered
 import com.ademesma.powershade.theming.model.PowerTheme
 import com.ademesma.powershade.tiles.TileController
 import com.ademesma.powershade.tiles.TileId
@@ -68,6 +72,7 @@ fun QuickSettingsGrid(
     val limit = columns * rows
     val visible = if (showAll) orderedIds else orderedIds.take(limit)
     val hidden = orderedIds.size - visible.size
+    val indexOf = remember(visible) { visible.mapIndexed { i, id -> id to i }.toMap() }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         visible.chunked(columns).forEach { rowTiles ->
@@ -83,6 +88,7 @@ fun QuickSettingsGrid(
                                 state = state,
                                 theme = theme,
                                 isExpanded = expandedTile == id,
+                                staggerIndex = indexOf[id] ?: 0,
                                 onToggle = { controller.toggle(id) },
                                 onLongPress = { onLongPressTile(id) }
                             )
@@ -127,11 +133,13 @@ private fun TileItem(
     state: TileState,
     theme: PowerTheme,
     isExpanded: Boolean,
+    staggerIndex: Int,
     onToggle: () -> Unit,
     onLongPress: () -> Unit
 ) {
     val colors = theme.toShadeColors()
     val prefs = remember { Prefs.get() }
+    val interaction = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(colors.tileCornerRadiusDp.dp)
 
     val background by animateColorAsState(
@@ -169,10 +177,14 @@ private fun TileItem(
         modifier = Modifier
             .fillMaxWidth()
             .height(sizeDp.dp)
+            .staggered(staggerIndex)
+            .pressScale(interaction)
             .scale(scale)
             .clip(shape)
             .background(background)
             .combinedClickable(
+                interactionSource = interaction,
+                indication = LocalIndication.current,
                 onClick = onToggle,
                 onLongClick = onLongPress
             )

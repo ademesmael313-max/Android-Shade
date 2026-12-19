@@ -49,7 +49,11 @@ import com.ademesma.powershade.theming.PresetThemes
 import com.ademesma.powershade.ui.AppState
 import com.ademesma.powershade.ui.PreviewActivity
 import com.ademesma.powershade.ui.components.GrantRow
+import androidx.compose.ui.input.nestedScroll.nestedScroll
 import com.ademesma.powershade.ui.components.SectionCard
+import com.ademesma.powershade.ui.motion.rememberRubberBand
+import com.ademesma.powershade.ui.motion.staggered
+import com.ademesma.powershade.ui.theme.GradientBrush
 import com.ademesma.powershade.ui.theme.toShadeColors
 
 /**
@@ -73,11 +77,15 @@ fun HomeScreen(
     val ready = appState.isReady()
     val activeTheme = remember(appState.theme) { PresetThemes.byId(prefs.activePresetId) }
 
+    val rubber = rememberRubberBand()
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 10.dp)
+        modifier = Modifier.fillMaxSize().nestedScroll(rubber.connection),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(rubber.spacing)
     ) {
         item("hero") {
+            Cascade(0) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -157,9 +165,11 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+        
+            }}
 
         item("grants") {
+            Cascade(1) {
             SectionCard(
                 title = if (ready) "Permissions" else "Setup checklist",
                 subtitle = if (ready) "Everything Power Shade needs is granted."
@@ -215,9 +225,11 @@ fun HomeScreen(
                     }
                 )
             }
-        }
+        
+            }}
 
         item("battery") {
+            Cascade(2) {
             AnimatedVisibility(visible = !PermissionUtils.isIgnoringBatteryOptimizations(context)) {
                 SectionCard(title = "Keep it running") {
                     Row(
@@ -247,9 +259,11 @@ fun HomeScreen(
                     }
                 }
             }
-        }
+        
+            }}
 
         item("shortcuts") {
+            Cascade(3) {
             SectionCard(title = "Personalise") {
                 ShortcutRow(
                     title = "Theme gallery",
@@ -264,9 +278,11 @@ fun HomeScreen(
                     onClick = onNavigateSettings
                 )
             }
-        }
+        
+            }}
 
         item("status") {
+            Cascade(4) {
             SectionCard(title = "Status") {
                 StatusLine("Shade opens", "${prefs.shadeOpenCount}")
                 StatusLine("Active theme", theme.name)
@@ -280,8 +296,15 @@ fun HomeScreen(
                     if (PermissionUtils.isAccessibilityEnabled(context)) "Enabled" else "Disabled"
                 )
             }
-        }
+        
+            }}
     }
+}
+
+/** Staggered cascade wrapper: children ease in one-by-one on first entry. */
+@Composable
+private fun Cascade(index: Int, content: @Composable () -> Unit) {
+    Box(modifier = Modifier.fillMaxWidth().staggered(index)) { content() }
 }
 
 @Composable
