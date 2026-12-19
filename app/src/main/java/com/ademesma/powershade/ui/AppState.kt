@@ -49,7 +49,12 @@ class AppState(
         theme = themeManager.current.value
     }
 
-    fun setTheme(newTheme: PowerTheme) {
+    /**
+     * Persists [newTheme] as the custom theme. Named [setCustomTheme] rather
+     * than `setTheme` because the `theme` property already owns that JVM
+     * setter signature (`setTheme(PowerTheme)V` = platform declaration clash).
+     */
+    fun setCustomTheme(newTheme: PowerTheme) {
         themeManager.saveCustomTheme(newTheme)
         refreshTheme()
     }

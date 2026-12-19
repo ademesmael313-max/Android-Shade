@@ -69,7 +69,7 @@ fun ThemeBuilderScreen(
 
     fun update(transform: (PowerTheme) -> PowerTheme) {
         draft = transform(draft)
-        appState.setTheme(draft)
+        appState.setCustomTheme(draft)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -91,7 +91,7 @@ fun ThemeBuilderScreen(
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = {
-                appState.setTheme(draft.copy(name = nameField.ifBlank { "My theme" }))
+                appState.setCustomTheme(draft.copy(name = nameField.ifBlank { "My theme" }))
                 onBack()
             }) {
                 Icon(Icons.Filled.Check, contentDescription = "Save", tint = colors.sliderActive)
@@ -302,7 +302,7 @@ fun ThemeBuilderScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(onClick = {
-                        appState.setTheme(draft)
+                        appState.setCustomTheme(draft)
                         onBack()
                     }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(15.dp))
